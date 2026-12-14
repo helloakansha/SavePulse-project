@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SavePulse · Ten minutes, three lives</title>
+<meta name="description" content="SavePulse matches blood donors to hospitals nearby that need their blood group, books the slot and reminds you when you can give again. Free, voluntary and safe.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23B81626'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="preload" href="assets/sora.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* reserve the hero pin's scroll space from first paint so the card never jumps (handed to ScrollTrigger by main.js) */
+(function () { if (/[?&]static/.test(location.search) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var d = document.documentElement; d.classList.add('ol-reserve'); setTimeout(function () { if (!window.ScrollTrigger) d.classList.remove('ol-reserve'); }, 15000); })();</script>
+<style>.ol-reserve #card { margin-top: 170vh; }
+/* still picture of the 3D card's first frame until the live scene takes over */
+.stage__gl { background: url(assets/hero-poster-desktop.webp) center center / auto 100% no-repeat; }
+@media (max-aspect-ratio: 761/1000) { .stage__gl { background-image: url(assets/hero-poster-mobile.webp); background-size: 100% auto; } }
+.ol-3d-live .stage__gl { background: none; }</style>
+</head>
+<body>
+
+<!-- ============ LOADER ============ -->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader__mark">
+    <svg viewBox="0 0 120 120" class="mark-svg"><ellipse cx="60" cy="60" rx="54" ry="20" fill="none" stroke="currentColor" stroke-width="5" transform="rotate(-24 60 60)"/><path d="M60 28C60 28 39 52 39 66a21 21 0 0 0 42 0C81 52 60 28 60 28Z" fill="currentColor"/></svg>
+    <span class="loader__word">SavePulse</span>
+  </div>
+  <div class="loader__times">
+    <span class="loader__time" data-tz="Asia/Kolkata">Delhi <b>--:--</b></span>
+    <span class="loader__time" data-tz="Asia/Kolkata">Mumbai <b>--:--</b></span>
+    <span class="loader__time" data-tz="Asia/Kolkata">Bengaluru <b>--:--</b></span>
+  </div>
+</div>
+
+<!-- ============ NAV ============ -->
+<header class="nav" id="nav">
+  <a class="nav__logo" href="#hero" aria-label="SavePulse, back to top">
+    <svg viewBox="0 0 120 120" class="mark-svg"><ellipse cx="60" cy="60" rx="54" ry="20" fill="none" stroke="currentColor" stroke-width="7" transform="rotate(-24 60 60)"/><path d="M60 28C60 28 39 52 39 66a21 21 0 0 0 42 0C81 52 60 28 60 28Z" fill="currentColor"/></svg>
+    <span>SavePulse</span>
+  </a>
+  <nav class="nav__links" aria-label="Sections">
+    <a href="#card">Donor card</a>
+    <a href="#app">The app</a>
+    <a href="#features">Features</a>
+    <a href="#numbers">Impact</a>
+    <a href="#safety">Safety</a>
+    <a href="/request.html">Need blood</a>
+  </nav>
+  <a class="btn btn--pill nav__cta" id="navCta" href="/join.html">Become a donor</a>
+</header>
+
+<!-- ============ SIGNATURE: BLOOD BAG ============ -->
+<button class="jar" id="jar" type="button" aria-label="Sample blood bag scroll demo. Click to give it a shake.">
+  <canvas class="jar__canvas" id="jarCanvas" width="96" height="120"></canvas>
+  <span class="jar__meta">
+    <span class="jar__label">Demo bag</span>
+    <span class="jar__total" id="jarTotal">0.00 L</span>
+    <span class="jar__count" id="jarCount">0 donors</span>
+  </span>
+</button>
+
+<main>
+<!-- ============ 1 + 2 · HERO + CARD (shared 3D stage) ============ -->
+<div class="stage" id="stage">
+  <canvas class="stage__gl" id="gl" aria-hidden="true"></canvas>
+  <div class="stage__content">
+  <section class="hero" id="hero" data-ink="light" data-bg="red">
+    <div class="hero__head" id="heroHead">
+      <p class="label hero__label">Voluntary blood donation · free · near you</p>
+      <h1 class="hero__title"><span>Ten minutes.</span><span>Three lives.</span></h1>
+    </div>
+    <div class="hero__points" aria-label="Platform highlights and sample alerts">
+      <span class="point p1"><i></i>Sample · +1 unit alert</span>
+      <span class="point p2"><i></i>Open blood needs · SavePulse</span>
+      <span class="point p3"><i></i>Sample · Camp 62% full</span>
+      <span class="point p4"><i></i>Sample · Next eligible: Thu</span>
+      <span class="point p5"><i></i>Verified donors · SavePulse</span>
+      <span class="point p6"><i></i>Cost to donate · ₹0</span>
+    </div>
+    <div class="hero__foot" id="heroFoot">
+      <p class="hero__copy">Tell us your blood group once. When a hospital near you runs short, we send one calm alert, book your slot and tell you whose day you made.</p>
+      <div class="hero__btns">
+        <a class="btn btn--light" href="/join.html">Become a donor</a>
+        <a class="btn btn--line" href="#app">See how it works</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="card" data-ink="light" data-bg="red">
+    <div class="card__specs" aria-label="Card details">
+      <ul><li>Blood group<b>On the front</b></li><li>Donor ID<b>Scans at any camp</b></li><li>Chip<b>Tap to check in</b></li></ul>
+      <ul><li>Edge<b>Glows when you can give</b></li><li>Cost<b>₹0, always</b></li><li>Made from<b>Recycled polymer</b></li></ul>
+    </div>
+    <div class="card__head" id="cardHead">
+      <p class="label">The SavePulse card</p>
+      <h2 class="card__title"><span>One card.</span><span>Every donation.</span></h2>
+      <p class="card__copy">Dark cherry, a silver chip and an edge that glows red the day you can give again. Tap it at any partner blood bank and skip the paperwork.</p>
+    </div>
+  </section>
+  </div>
+</div>
+
+<section class="spend" id="spend" data-ink="light" data-bg="red">
+  <div class="spend__top">
+    <p class="label">Where your blood goes</p>
+    <p class="spend__note">One donation is separated into red cells, plasma and platelets, so it can help up to three patients.</p>
+  </div>
+  <ul class="spend__list" id="spendList">
+    <li class="spend__row" data-img="0"><span class="spend__name">Accidents</span><span class="spend__desc">Emergency surgery in the first hour</span><span class="spend__val">Red cells</span><img class="spend__thumb" src="assets/spend-trauma.webp" alt="Ambulance with its lights on, blurred as it speeds down a road" width="600" height="450" loading="lazy" decoding="async"></li>
+    <li class="spend__row" data-img="1"><span class="spend__name">Cancer care</span><span class="spend__desc">Platelets that carry patients through chemotherapy</span><span class="spend__val">Platelets</span><img class="spend__thumb" src="assets/spend-cancer.webp" alt="Patient in a knitted cap smiling by a hospital window above the city" width="600" height="450" loading="lazy" decoding="async"></li>
+    <li class="spend__row" data-img="2"><span class="spend__name">Mothers &amp; newborns</span><span class="spend__desc">Heavy bleeding during childbirth</span><span class="spend__val">Plasma</span><img class="spend__thumb" src="assets/spend-mothers.webp" alt="Newborn's hand holding an adult's finger" width="600" height="450" loading="lazy" decoding="async"></li>
+    <li class="spend__row" data-img="3"><span class="spend__name">Thalassaemia</span><span class="spend__desc">Children who need a transfusion every few weeks</span><span class="spend__val">Red cells</span><img class="spend__thumb" src="assets/spend-children.webp" alt="Smiling child sitting up in a hospital bed" width="600" height="450" loading="lazy" decoding="async"></li>
+  </ul>
+  <div class="spend__float" id="spendFloat" aria-hidden="true">
+    <img src="assets/spend-trauma.webp" alt="" width="600" height="450" loading="lazy" decoding="async">
+    <img src="assets/spend-cancer.webp" alt="" width="600" height="450" loading="lazy" decoding="async">
+    <img src="assets/spend-mothers.webp" alt="" width="600" height="450" loading="lazy" decoding="async">
+    <img src="assets/spend-children.webp" alt="" width="600" height="450" loading="lazy" decoding="async">
+  </div>
+</section>
+
+<!-- ============ 3 · THE APP ============ -->
+<section class="app" id="app" data-ink="dark" data-bg="white">
+  <div class="app__glow" aria-hidden="true"><i class="g1"></i><i class="g2"></i><i class="g3"></i></div>
+  <div class="app__intro wrap">
+    <h2 class="app__title reveal">Your blood,<br>where it's needed.</h2>
+    <div class="app__side reveal">
+      <p>One calm screen for every request near you: who needs what, how far away they are, and when your next slot is.</p>
+      <div class="app__btns"><a class="btn btn--ink" href="/join.html">Join as a donor</a><a class="btn btn--line" href="#safety">Is it safe?</a></div>
+    </div>
+  </div>
+
+  <div class="win reveal-panel" id="appWin" aria-label="SavePulse app preview">
+    <aside class="win__rail" aria-hidden="true">
+      <span class="win__logo"><svg viewBox="0 0 120 120"><ellipse cx="60" cy="60" rx="54" ry="20" fill="none" stroke="currentColor" stroke-width="9" transform="rotate(-24 60 60)"/><path d="M60 26C60 26 37 52 37 67a23 23 0 0 0 46 0C83 52 60 26 60 26Z" fill="currentColor"/></svg></span>
+      <i class="ico ico--home on"></i><i class="ico ico--orbit"></i><i class="ico ico--card"></i><i class="ico ico--bell"></i><i class="ico ico--split"></i><i class="ico ico--gear"></i>
+    </aside>
+    <div class="win__main">
+      <div class="win__bar"><span class="crumb">Requests</span><span class="crumb-sep">/</span><span class="crumb crumb--on">B+ for Aarav</span><span class="win__people"><i></i><i></i><b>+2</b></span></div>
+      <div class="win__cols">
+        <div class="win__goal">
+          <figure class="win__banner"><img src="assets/app-request.webp" alt="Toddler on a hospital bed with family and two masked medical staff" width="800" height="533" loading="lazy" decoding="async"></figure>
+          <p class="label">Request #12</p>
+          <h3>B+ for Aarav, 7</h3>
+          <p class="win__sub">Thalassaemia. A transfusion every three weeks at City Children's Hospital.</p>
+          <div class="win__bar-progress"><span style="--p:.62"></span></div>
+          <dl class="win__dl">
+            <div><dt>Needed</dt><dd>8 units</dd></div>
+            <div><dt>Pledged</dt><dd>5 units</dd></div>
+            <div><dt>Alerted</dt><dd>214 donors</dd></div>
+            <div><dt>Groups</dt><dd><span class="tag tag--blush">B+ or O+</span></dd></div>
+            <div><dt>Needed by</dt><dd>14 March</dd></div>
+          </dl>
+        </div>
+        <div class="win__feed">
+          <div class="win__tabs"><span class="on">Activity</span><span>Requests</span><span>Camps</span></div>
+          <ol class="feed">
+            <li><span class="feed__dot"></span><span class="feed__meta">Match · 2 min ago</span><span class="feed__txt">Priya (B+, 3.2 km away) said yes → <b class="tag tag--rose">+1 unit</b> for Aarav</span></li>
+            <li><span class="feed__dot"></span><span class="feed__meta">Reminder · 1 h ago</span><span class="feed__txt">You can give again on Thursday. Saket camp has 6 slots left between 10 and 4.</span></li>
+            <li><span class="feed__dot"></span><span class="feed__meta">Camp · yesterday</span><span class="feed__txt">Hauz Khas drive done. 42 donors, 46 units, no queue.</span></li>
+            <li class="feed__code"><span class="feed__dot"></span><span class="feed__meta">This week</span>
+              <div class="mini-ledger">
+                <div><span>Mon</span><span>Saket camp</span><b>+12</b></div>
+                <div><span>Tue</span><span>Walk-ins</span><b>+8</b></div>
+                <div class="hl"><span>Wed</span><span>Office drive</span><b>+21</b></div>
+                <div><span>Thu</span><span>College camp</span><b>+17</b></div>
+                <div><span>Fri</span><span>SOS replies</span><b>+9</b></div>
+              </div>
+            </li>
+            <li><span class="feed__dot"></span><span class="feed__meta">Your impact</span><span class="feed__txt">Your last donation reached <b class="hl-txt">3 patients</b> this month.</span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="app__sentence wrap reveal">SavePulse <mark>matches</mark><sup>a</sup> you to requests nearby, <mark>books</mark><sup>b</sup> your slot and <mark>reminds you</mark><sup>c</sup> the day you can give again.</p>
+
+  <div class="rows wrap">
+    <article class="row">
+      <div class="row__txt reveal">
+        <p class="label">a · Matching</p>
+        <h3>Called only when it counts</h3>
+        <p>A hospital 3 km away needs B+ today? You get one calm alert with the details, not a message forwarded through ten family groups.</p>
+        <ul class="row__list"><li>Blood-group matching</li><li>Distance filter</li><li>Quiet hours</li><li>Emergency-only mode</li></ul>
+      </div>
+      <div class="row__panels">
+        <div class="pnl pnl--back" data-depth="1">
+          <div class="pnl__head"><span>Alert rules</span></div>
+          <div class="pnl__line"><span>Requests for my group</span><span class="tog on"></span></div>
+          <div class="pnl__line"><span>Max distance</span><span class="tag tag--blush">10 km</span></div>
+          <div class="pnl__line"><span>Platelet requests</span><span class="tog"></span></div>
+          <div class="pnl__line"><span>Alerts per month</span><span>2</span></div>
+        </div>
+        <div class="pnl pnl--front" data-depth="2">
+          <p class="label">Just now</p>
+          <p class="pnl__big">B+ needed <span>→</span> 3.2 km</p>
+          <p class="pnl__small">City Hospital · <b>before 6 pm</b></p>
+        </div>
+      </div>
+    </article>
+    <article class="row">
+      <div class="row__txt reveal">
+        <p class="label">b · Booking</p>
+        <h3>Slots, not queues</h3>
+        <p>Pick a camp or a blood bank and a 20-minute window. Your form is filled in from your profile, so you walk in, roll up a sleeve and you're done.</p>
+        <ul class="row__list"><li>Partner blood banks</li><li>Weekend camps</li><li>Pre-filled forms</li><li>Bring a friend</li></ul>
+      </div>
+      <div class="row__panels">
+        <div class="pnl pnl--back" data-depth="1">
+          <div class="pnl__head"><span>Slots nearby</span><b>3</b></div>
+          <div class="orb"><span class="orb__n">Saket camp</span><span class="orb__p"><i style="--p:.62"></i></span><span>62%</span></div>
+          <div class="orb"><span class="orb__n">Community hall</span><span class="orb__p"><i style="--p:.38"></i></span><span>38%</span></div>
+          <div class="orb"><span class="orb__n">City blood bank</span><span class="orb__p"><i style="--p:.81"></i></span><span>81%</span></div>
+        </div>
+        <div class="pnl pnl--front pnl--blush" data-depth="2">
+          <p class="label">Booked</p>
+          <p class="pnl__big">Saturday, 10:20</p>
+          <p class="pnl__small">Saket camp · 6 min walk</p>
+        </div>
+      </div>
+    </article>
+    <article class="row">
+      <div class="row__txt reveal">
+        <p class="label">c · Recovery</p>
+        <h3>Back when your body is</h3>
+        <p>In India, men can give whole blood again after 90 days and women after 120. We count the days, remind you to eat well before you come in, and hold a slot for you.</p>
+        <ul class="row__list"><li>Eligibility countdown</li><li>Iron-rich meal tips</li><li>Haemoglobin reminders</li><li>Donation history</li></ul>
+      </div>
+      <div class="row__panels">
+        <div class="pnl pnl--back" data-depth="1">
+          <div class="pnl__head"><span>Camps this month</span></div>
+          <div class="cal"><span>1</span><span>2</span><span class="d">3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span class="d">9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span><span class="d">16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span></div>
+        </div>
+        <div class="pnl pnl--front pnl--rose" data-depth="2">
+          <p class="label">Thursday</p>
+          <p class="pnl__big">You can give again</p>
+          <p class="pnl__small">Day 90 since your last donation</p>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ============ 4 · FEATURES CARD FIELD ============ -->
+<section class="features" id="features" data-ink="light" data-bg="maroon">
+  <h2 class="features__title" id="fTitle"><span>Give like</span><span>you mean it</span></h2>
+  <div class="field" id="field" aria-label="Features">
+    <div class="field__in" id="fieldIn">
+      <!-- photo cards -->
+      <figure class="fc fc--photo" data-x="-38" data-y="-18" data-z="-300" data-r="-8"><img src="assets/moment-first.webp" alt="Nurse in white gloves preparing a donor's arm for a blood draw" width="450" height="600" loading="lazy" decoding="async"><figcaption>First donation</figcaption></figure>
+      <figure class="fc fc--photo" data-x="30" data-y="-24" data-z="-650" data-r="6"><img src="assets/moment-bag.webp" alt="Bag of donated blood hanging from a drip stand" width="450" height="600" loading="lazy" decoding="async"><figcaption>One unit</figcaption></figure>
+      <figure class="fc fc--photo" data-x="-16" data-y="26" data-z="-900" data-r="4"><img src="assets/moment-camp.webp" alt="Masked donor resting in a chair while a nurse checks the line" width="450" height="600" loading="lazy" decoding="async"><figcaption>Weekend camp</figcaption></figure>
+      <figure class="fc fc--photo" data-x="40" data-y="20" data-z="-200" data-r="-5"><img src="assets/moment-together.webp" alt="Many hands painted red, held together in the shape of a heart" width="450" height="600" loading="lazy" decoding="async"><figcaption>Give together</figcaption></figure>
+      <figure class="fc fc--photo" data-x="-42" data-y="18" data-z="-1100" data-r="7"><img src="assets/moment-care.webp" alt="Gloved hand resting on a donor's forearm" width="450" height="600" loading="lazy" decoding="async"><figcaption>Steady hands</figcaption></figure>
+      <figure class="fc fc--photo" data-x="14" data-y="-30" data-z="-1250" data-r="-3"><img src="assets/moment-ten.webp" alt="Donor squeezing a stress ball while blood is drawn from the arm" width="450" height="600" loading="lazy" decoding="async"><figcaption>Ten minutes</figcaption></figure>
+      <!-- pattern cards -->
+      <div class="fc fc--pat pat-a" data-x="-28" data-y="4" data-z="-500" data-r="10" aria-hidden="true"></div>
+      <div class="fc fc--pat pat-b" data-x="22" data-y="2" data-z="-1000" data-r="-9" aria-hidden="true"></div>
+      <div class="fc fc--pat pat-c" data-x="-6" data-y="-28" data-z="-750" data-r="5" aria-hidden="true"></div>
+      <div class="fc fc--pat pat-d" data-x="46" data-y="-6" data-z="-850" data-r="-6" aria-hidden="true"></div>
+      <div class="fc fc--pat pat-e" data-x="-46" data-y="-4" data-z="-700" data-r="3" aria-hidden="true"></div>
+      <div class="fc fc--pat pat-f" data-x="6" data-y="30" data-z="-400" data-r="-7" aria-hidden="true"></div>
+      <!-- feature cards -->
+      <article class="fc fc--feat" data-x="-22" data-y="-6" data-z="-150" data-r="-4"><span class="fc__ico fc__ico--lock"></span><p class="label">SOS</p><h3>Need blood? One tap reaches donors nearby.</h3><p>Your request goes to matching donors within 10 km, not to every group chat you're in.</p></article>
+      <article class="fc fc--feat" data-x="26" data-y="10" data-z="-550" data-r="5"><span class="fc__ico fc__ico--split"></span><p class="label">Camps</p><h3>Host a drive. We bring the team.</h3><p>Offices, colleges, housing societies: you bring the people, we bring the beds and the nurses.</p></article>
+      <article class="fc fc--feat" data-x="-34" data-y="-26" data-z="-1150" data-r="3"><span class="fc__ico fc__ico--orbit"></span><p class="label">History</p><h3>Every donation, one place.</h3><p>Certificates and your record go with you to any partner bank.</p></article>
+      <article class="fc fc--feat fc--hero" data-x="0" data-y="0" data-z="-1400" data-r="0" data-hero="1"><span class="fc__ico fc__ico--up"></span><p class="label">Matching</p><h3>The right group to the right bed, fast.</h3><p>We match blood group, distance and timing, so the alert goes to the donor who can actually come.</p><div class="fc__foot"><span class="tag tag--blush">O+</span><span class="tag tag--rose">B−</span><span class="tag tag--red">AB+</span><span class="fc__more">+5 groups</span></div></article>
+    </div>
+  </div>
+  <p class="features__end" id="fEnd">Four features. Free for donors.<br><span>Everything else is logistics we handle.</span></p>
+</section>
+
+<!-- ============ 5 · NUMBERS ============ -->
+<section class="numbers" id="numbers" data-ink="dark" data-bg="blush">
+  <div class="wrap">
+    <div class="numbers__head">
+      <p class="label">By the numbers</p>
+      <h2 class="numbers__title split-words">Small drops. Real lives.</h2>
+      <p class="earning"><span class="earning__dot"></span>Live right now · donors signed up <span class="earning__v">· <b id="earnVal">…</b></span></p>
+    </div>
+    <dl class="counters" id="counters">
+      <div class="counter"><dd class="roll" data-value="62,418"></dd><dt>units collected by members this year</dt></div>
+      <div class="counter"><dd class="roll" data-value="1,206"></dd><dt>camps and drives hosted since we opened</dt></div>
+      <div class="counter"><dd class="roll" data-value="10&nbsp;min"></dd><dt>the donation itself, start to finish</dt></div>
+    </dl>
+    <div class="chart" id="chart">
+      <div class="chart__top">
+        <div>
+          <h3>One blood bank, one year, three ways</h3>
+          <p>Units collected from 1 January at a mid-size city blood bank.</p>
+        </div>
+        <ul class="chart__legend">
+          <li><i class="c1"></i>SavePulse repeat donors</li>
+          <li><i class="c2"></i>Weekend camps only</li>
+          <li><i class="c3"></i>Walk-ins only</li>
+        </ul>
+      </div>
+      <div class="chart__plot">
+        <svg class="chart__grid" viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+          <line x1="0" y1="40" x2="1000" y2="40"/><line x1="0" y1="160" x2="1000" y2="160"/><line x1="0" y1="280" x2="1000" y2="280"/><line x1="0" y1="399" x2="1000" y2="399"/>
+        </svg>
+        <span class="chart__y" style="top:10%">800</span><span class="chart__y" style="top:40%">500</span><span class="chart__y" style="top:70%">200</span><span class="chart__y" style="top:99.75%">0</span>
+        <div class="chart__lines" id="chartLines">
+          <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+            <path class="area" id="pArea" d=""/>
+            <path class="ln ln3" id="p3" d=""/>
+            <path class="ln ln2" id="p2" d=""/>
+            <path class="ln ln1" id="p1" d=""/>
+          </svg>
+        </div>
+        <span class="chart__pill pill1" id="pill1">742</span>
+        <span class="chart__pill pill2" id="pill2">536</span>
+        <span class="chart__pill pill3" id="pill3">520</span>
+      </div>
+      <div class="chart__x"><span>Jan</span><span>Mar</span><span>May</span><span>Jul</span><span>Sep</span><span>Dec</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 · SAFETY ============ -->
+<section class="safety" id="safety" data-ink="light" data-bg="red">
+  <div class="wrap">
+    <p class="label">Safety</p>
+    <h2 class="safety__title split-words">Safe by default. Sterile on purpose.</h2>
+    <div class="pills">
+      <p class="pill-row r1 fade-up"><span>A sealed kit</span><span class="ipill ipill--maroon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><span>every time</span></p>
+      <span class="pill-arrow fade-up" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 5v8h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></span>
+      <p class="pill-row r2 fade-up"><span>It costs you</span><span class="ipill ipill--blush">₹0</span><span>to donate</span></p>
+      <p class="pill-row r3 fade-up"><span>Your data</span><span class="ipill ipill--red"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 4l16 16" stroke="currentColor" stroke-width="2"/></svg></span><span>stays yours</span></p>
+    </div>
+    <div class="safety__grid">
+      <figure class="safety__img fade-up"><img src="assets/safety-lab.webp" alt="Gloved hand placing blood sample tubes in a lab rack" width="1400" height="1050" loading="lazy" decoding="async"></figure>
+      <div class="safety__blocks">
+        <div class="sblock fade-up"><p class="label">Screening</p><h3>A quick check first</h3><p>Haemoglobin, blood pressure and weight are checked before a single drop. Donors are 18 to 65 and weigh at least 45 kg.</p></div>
+        <div class="sblock fade-up"><p class="label">Where it goes</p><h3>Licensed blood banks only</h3><p>Every unit is screened for HIV, hepatitis B and C, syphilis and malaria before it reaches a patient.</p></div>
+        <div class="sblock fade-up"><p class="label">Aftercare</p><h3>Juice, rest and a check-in</h3><p>Ten minutes with a snack after you give, and a message the next day to ask how you feel.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 · FOOTER / JOIN ============ -->
+<footer class="join" id="join" data-ink="light" data-bg="maroon">
+  <div class="join__stage">
+    <div class="crew crew--l" aria-hidden="true">
+      <svg class="ch ch-coin" style="left:8%;top:18%;width:34%" viewBox="0 0 160 200"><g class="body"><path d="M80 10C80 10 22 78 22 110a58 58 0 0 0 116 0C138 78 80 10 80 10Z" fill="#7A0A16"/><path d="M44 104q-4 22 10 38" fill="none" stroke="#FF8A94" stroke-width="7" stroke-linecap="round"/><circle cx="64" cy="112" r="9" fill="#FFFFFF"/><circle cx="96" cy="112" r="9" fill="#FFFFFF"/><circle cx="66" cy="114" r="4.5" fill="#3A0711"/><circle cx="98" cy="114" r="4.5" fill="#3A0711"/><path d="M66 134q14 12 28 0" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/></g><path d="M60 164l-6 26h-12M100 164l6 26h12" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="ch ch-jar" style="left:52%;top:38%;width:28%" viewBox="0 0 140 190"><rect x="50" y="10" width="12" height="26" fill="#FF8A94"/><rect x="78" y="10" width="12" height="26" fill="#FF8A94"/><path d="M30 34h80v106a18 18 0 0 1-18 18H48a18 18 0 0 1-18-18z" fill="#FFFFFF"/><path d="M30 96h80v44a18 18 0 0 1-18 18H48a18 18 0 0 1-18-18z" fill="#7A0A16"/><rect x="42" y="44" width="56" height="10" fill="#FFE4E6"/><circle cx="56" cy="72" r="5" fill="#3A0711"/><circle cx="84" cy="72" r="5" fill="#3A0711"/><path d="M60 84q10 8 20 0" fill="none" stroke="#3A0711" stroke-width="4" stroke-linecap="round"/><path d="M50 160l-4 24M90 160l4 24" stroke="#FFE4E6" stroke-width="7" stroke-linecap="round"/></svg>
+      <svg class="ch ch-star" style="left:2%;top:4%;width:12%" viewBox="0 0 60 60"><path d="M22 4h16v18h18v16H38v18H22V38H4V22h18z" fill="#FF8A94"/></svg>
+      <svg class="ch ch-dot" style="left:46%;top:8%;width:9%" viewBox="0 0 40 40"><path d="M20 3C20 3 7 18 7 25a13 13 0 0 0 26 0C33 18 20 3 20 3Z" fill="#FFFFFF"/></svg>
+      <svg class="ch ch-planet" style="left:4%;top:66%;width:24%" viewBox="0 0 120 120"><path d="M60 94C28 72 22 52 31 39c9-12 24-10 29 2 5-12 20-14 29-2 9 13 3 33-29 55Z" fill="#FF8A94"/><ellipse cx="60" cy="62" rx="56" ry="14" fill="none" stroke="#FFFFFF" stroke-width="6" transform="rotate(-20 60 62)"/><circle cx="50" cy="56" r="4" fill="#3A0711"/><circle cx="70" cy="56" r="4" fill="#3A0711"/></svg>
+      <svg class="ch ch-star2" style="left:86%;top:16%;width:10%" viewBox="0 0 60 60"><path d="M24 8h12v16h16v12H36v16H24V36H8V24h16z" fill="#FFE4E6"/></svg>
+      <svg class="ch ch-coin2" style="left:84%;top:76%;width:13%" viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="#7A0A16"/><circle cx="30" cy="30" r="14" fill="#58060F"/><path d="M14 22a18 18 0 0 1 12-10" fill="none" stroke="#FF8A94" stroke-width="4" stroke-linecap="round"/></svg>
+    </div>
+    <div class="join__center">
+      <h2 class="join__title">Someone near you needs your blood type.</h2>
+      <p>Free to join, free to give. Signing up takes about forty seconds; donating takes about ten minutes.</p>
+      <div class="join__btns"><a class="btn btn--light" href="/join.html">Become a donor</a><a class="btn btn--line-light" href="/request.html">I need blood</a></div>
+    </div>
+    <div class="crew crew--r" aria-hidden="true">
+      <svg class="ch ch-card" style="left:30%;top:14%;width:34%" viewBox="0 0 150 210"><rect x="20" y="10" width="110" height="160" rx="12" fill="#FFFFFF"/><rect x="38" y="30" width="30" height="22" rx="4" fill="#FFE4E6" stroke="#3A0711" stroke-width="3"/><path d="M106 26C106 26 98 35 98 40a8 8 0 0 0 16 0C114 35 106 26 106 26Z" fill="#7A0A16"/><circle cx="60" cy="96" r="7" fill="#3A0711"/><circle cx="92" cy="96" r="7" fill="#3A0711"/><path d="M62 118q14 12 28 0" fill="none" stroke="#3A0711" stroke-width="5" stroke-linecap="round"/><rect x="20" y="146" width="110" height="10" fill="#7A0A16"/><path d="M56 170l-8 34M96 170l8 34" stroke="#FF8A94" stroke-width="8" stroke-linecap="round"/></svg>
+      <svg class="ch ch-coin3" style="left:66%;top:44%;width:30%" viewBox="0 0 160 200"><g><path d="M80 12C80 12 26 76 26 106a54 54 0 0 0 108 0C134 76 80 12 80 12Z" fill="#FFE4E6"/><path d="M58 104q8-8 16 0M86 104q8-8 16 0" fill="none" stroke="#3A0711" stroke-width="5" stroke-linecap="round"/><path d="M66 124q14 10 28 0" fill="none" stroke="#3A0711" stroke-width="5" stroke-linecap="round"/><circle cx="52" cy="120" r="6" fill="#FF8A94"/><circle cx="108" cy="120" r="6" fill="#FF8A94"/></g><path d="M62 158l-10 34M98 158l10 34" stroke="#7A0A16" stroke-width="7" stroke-linecap="round"/></svg>
+      <svg class="ch ch-stack" style="left:4%;top:60%;width:22%" viewBox="0 0 100 100"><ellipse cx="50" cy="80" rx="38" ry="12" fill="#FFE4E6"/><ellipse cx="50" cy="66" rx="38" ry="12" fill="#FF8A94"/><ellipse cx="50" cy="52" rx="38" ry="12" fill="#FFFFFF"/><ellipse cx="50" cy="38" rx="38" ry="12" fill="#7A0A16"/><ellipse cx="50" cy="38" rx="18" ry="5" fill="#58060F"/></svg>
+      <svg class="ch ch-arrow" style="left:78%;top:4%;width:14%" viewBox="0 0 60 60"><path d="M30 52C10 38 6 26 12 18c6-7 15-6 18 2 3-8 12-9 18-2 6 8 2 20-18 34Z" fill="#FFE4E6"/></svg>
+      <svg class="ch ch-dot2" style="left:12%;top:8%;width:8%" viewBox="0 0 40 40"><path d="M20 3C20 3 7 18 7 25a13 13 0 0 0 26 0C33 18 20 3 20 3Z" fill="#FF8A94"/></svg>
+      <svg class="ch ch-star3" style="left:44%;top:82%;width:10%" viewBox="0 0 60 60"><path d="M22 4h16v18h18v16H38v18H22V38H4V22h18z" fill="#FFFFFF"/></svg>
+    </div>
+  </div>
+  <div class="join__links wrap">
+    <div><p class="label">Donors</p><a href="/account.html">My donor card</a><a href="/request.html">Blood requests</a><a href="/camp.html">Host a camp</a><a href="#numbers">Impact</a></div>
+    <div><p class="label">Company</p><a href="#app">About</a><a href="/camp.html">Partner with us</a><a href="/join.html#login">Donor login</a></div>
+    <div><p class="label">Help</p><a href="#safety">Eligibility</a><a href="#safety">Safety</a><a href="/privacy.html">Privacy</a></div>
+    <div class="join__note"><p class="label">Local time</p><p id="footClock">Delhi --:--</p><p class="fine">The counters and chart above are illustrative examples. Eligibility follows India's national donor guidelines; your blood bank has the final say.</p></div>
+  </div>
+  <p class="join__word" aria-hidden="true">SAVEPULSE</p>
+  <div class="join__base wrap"><span>© 2026 SavePulse</span><span>Give blood. Pass it on.</span></div>
+</footer>
+</main>
+
+<script>
+/* 3D bridge: main.js gets a stand-in window.OLOrbit straight away; every value it animates is forwarded to the
+   real stage once js/orbit.js has run. */
+(function () {
+  var stub = { S: { rotY: -2.244, scale: 1.3, y: -0.48, edge: 0, glow: 1 }, ready: false,
+    render: function () { if (real && real.render) real.render(); },
+    onScrub: function () { if (real && real.onScrub) real.onScrub(); },
+    still: function (p, t) { if (real && real.still) real.still(p, t); } }, real = null;
+  Object.defineProperty(window, 'OLOrbit', { configurable: true,
+    get: function () { return stub; },
+    set: function (v) {
+      if (!v || v === stub || real) return; real = v; window.__OLReal = v; var src = stub.S;
+      Object.keys(real.S).forEach(function (k) {
+        if (k in src) real.S[k] = src[k];
+        Object.defineProperty(src, k, { configurable: true, enumerable: true, get: function () { return real.S[k]; }, set: function (x) { real.S[k] = x; } });
+      });
+    } });
+})();
+/* 3D loader: after page load only prefetch the 3D files; run them on the visitor's first real input, then swap the
+   still picture for the live scene when the model is ready. Reduced-motion / ?static visitors get it after load. */
+(function () {
+  var LATE = ['js/vendor/three.min.js', 'js/vendor/lps-model.js', '#model', 'js/orbit.js?v=2'];
+  var MODEL = function () { return (window.ORBIT_LEDGER_MODEL_BASE || 'models/') + 'card.js'; };
+  function chain(list, done) {
+    var i = 0;
+    (function next() {
+      if (i >= list.length) { if (done) done(); return; }
+      var it = list[i++], s = document.createElement('script');
+      if (it === '#model') { s.src = MODEL(); s.onload = next; s.onerror = function () { window.LPS_MODEL_MISSING = true; next(); }; document.head.appendChild(s); return; }
+      s.src = it; s.onload = next; s.onerror = next; document.body.appendChild(s);
+    })();
+  }
+  var started = false, EV = ['wheel', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
+  var CALM = /[?&]static/.test(location.search) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function goLive() {
+    var r = window.__OLReal;
+    if (!r || !r.render || String(r.render).indexOf('function () {}') === 0) return; /* no WebGL: keep the still picture */
+    r.render(); document.documentElement.classList.add('ol-3d-live');
+    if (window.ScrollTrigger) ScrollTrigger.update();
+  }
+  function start() { chain(LATE, goLive); }
+  function late(e) {
+    if (e && e.type) window.OL_INTERACTED = true;
+    if (started) return; started = true;
+    EV.forEach(function (n) { window.removeEventListener(n, late, true); });
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  }
+  function prefetch() {
+    LATE.forEach(function (it) { var l = document.createElement('link'); l.rel = 'prefetch'; l.href = it === '#model' ? MODEL() : it; document.head.appendChild(l); });
+  }
+  EV.forEach(function (e) { window.addEventListener(e, late, { capture: true, passive: true, once: true }); });
+  /* a visitor who lands mid-page (scroll restore) gets the live 3D without waiting for input */
+  var onScroll = function () { if ((window.scrollY || 0) > 50) { window.removeEventListener('scroll', onScroll); late(); } };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  /* wait 2.5 s after load before prefetching, so the 3D files never compete with the first screen (the intro runs ~4 s) */
+  var afterLoad = function () { if ((window.scrollY || 0) > 50) { late(); return; } setTimeout(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(CALM ? late : prefetch, { timeout: 1500 }); }, 2500); };
+  if (document.readyState === 'complete') afterLoad(); else window.addEventListener('load', afterLoad);
+})();
+</script>
+<script src="js/vendor/gsap.min.js" defer></script>
+<script src="js/vendor/ScrollTrigger.min.js" defer></script>
+<script src="js/vendor/CustomEase.min.js" defer></script>
+<script src="js/vendor/lenis.min.js" defer></script>
+<script src="js/jar.js?v=2" defer></script>
+<script src="js/main.js?v=2" defer></script>
+<script>(function(){var l=['127.0.0.1','localhost'].indexOf(location.hostname)!==-1&&location.port!=='8000';var base=l?'http://'+location.hostname+':8000':'';fetch(base+'/api/auth?action=me',{credentials:l?'include':'same-origin'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j&&j.donor){var c=document.getElementById('navCta');c.href='/account.html';c.textContent='My account';}}).catch(function(){});})();</script>
+</body>
+</html>

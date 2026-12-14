@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · SavePulse</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23B81626'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css?v=2">
+</head>
+<body>
+<main>
+  <section class="phead phead--maroon" style="padding-bottom:110px">
+    <div class="wrap">
+      <div class="toolbar"><p class="label">SavePulse admin</p><button class="btn btn--sm btn--line-light" id="logout" hidden>Log out</button></div>
+      <h1 style="font-size:clamp(36px,5vw,64px)">Control room</h1>
+      <nav class="admin-tabs" id="tabs" role="tablist" hidden style="margin-top:26px">
+        <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="requests">Requests<span class="count" id="cReq" hidden></span></button>
+        <button role="tab" data-tab="slots">Slots</button>
+        <button role="tab" data-tab="donors">Donors</button>
+        <button role="tab" data-tab="camps">Camps<span class="count" id="cCamp" hidden></span></button>
+      </nav>
+    </div>
+  </section>
+  <section class="pbody">
+    <div class="wrap">
+      <div class="card" id="loginBox" hidden style="max-width:460px">
+        <h2>Admin login</h2>
+        <form class="form" id="loginForm" novalidate>
+          <label class="field full"><span>Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Log in</button></div>
+        </form>
+      </div>
+      <div id="view"><div class="spinner"></div></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { $, $$, API_BASE, api, bindForm, esc, fmtDate, fmtWhen, ago, toast, cityList } from '/js/app.js';
+cityList();
+const view = $('#view');
+const sel = (name, value, options, attrs = '') => `<select ${attrs} data-name="${name}" data-prev="${esc(value)}">${options.map((o) => `<option ${o === value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
+const pillFor = (s) => ({ pending: 'urgent', open: 'critical', new: 'urgent', fulfilled: 'ok', done: 'ok', attended: 'ok', scheduled: 'ok' }[s] || '');
+
+const TABS = {
+  async overview() {
+    const s = await api('admin?action=overview');
+    const max = Math.max(1, ...s.groups.map((g) => g.n));
+    view.innerHTML = `
+      ${s.email_ready ? '' : '<p class="banner" style="margin-bottom:18px">Email is not set up yet, so donors get no codes or alerts. Configure BREVO_API_KEY and BREVO_SENDER_EMAIL in your Render backend environment variables.</p>'}
+      <div class="card"><div class="kpis">
+        <div class="stat"><b>${s.donors}</b><span>donors (${s.donors_week} this week)</span></div>
+        <div class="stat"><b>${s.donations}</b><span>donations recorded</span></div>
+        <div class="stat"><b>${s.pending_requests}</b><span>requests to review</span></div>
+        <div class="stat"><b>${s.open_requests}</b><span>open requests</span></div>
+        <div class="stat"><b>${s.upcoming_bookings}</b><span>upcoming bookings</span></div>
+        <div class="stat"><b>${s.new_camps}</b><span>new camp requests</span></div>
+      </div></div>
+      <div class="grid grid--2 section-gap">
+        <div class="card"><p class="label">Donors by blood group</p><ul class="bars">${s.groups.map((g) => `<li><b>${esc(g.blood_group)}</b><i style="width:${g.n / max * 100}%"></i><span>${g.n}</span></li>`).join('') || '<li class="muted">No donors yet</li>'}</ul></div>
+        <div class="card"><p class="label">Top cities</p><ul class="list">${s.cities.map((c) => `<li><span>${esc(c.city)}</span><b>${c.n}</b></li>`).join('') || '<li class="muted">No donors yet</li>'}</ul></div>
+      </div>
+      <div class="card section-gap"><p class="label">Download (opens in Excel or Google Sheets)</p>
+        <div class="form-actions" style="margin-top:14px">${['donors', 'donations', 'bookings', 'requests', 'camps'].map((t) => `<a class="btn btn--sm btn--line" href="${API_BASE}/api/admin?action=export&type=${t}">${t[0].toUpperCase() + t.slice(1)} CSV</a>`).join('')}</div></div>`;
+    $('#cReq').hidden = !s.pending_requests; $('#cReq').textContent = s.pending_requests;
+    $('#cCamp').hidden = !s.new_camps; $('#cCamp').textContent = s.new_camps;
+  },
+
+  async requests() {
+    const { requests } = await api('admin?action=requests');
+    view.innerHTML = `<div class="card"><h2>Blood requests</h2>
+      <p class="muted small">Check each pending request with the hospital first. Setting it to <b>open</b> emails matching donors in that city who are able to give (up to 60 at a time).</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ref</th><th>Need</th><th>Where</th><th>Contact</th><th>Status</th><th>Donors</th></tr></thead><tbody>
+      ${requests.map((r) => `<tr>
+        <td>BR-${String(r.id).padStart(5, '0')}<br><span class="muted small">${ago(r.created_at)}</span></td>
+        <td><span class="gtag" style="min-width:40px;height:34px;font-size:14px">${esc(r.blood_group)}</span> ×${r.units}<br><span class="pill pill--${r.urgency}">${r.urgency}</span>${r.needed_by ? '<br><span class="small">by ' + fmtDate(r.needed_by) + '</span>' : ''}</td>
+        <td><b>${esc(r.hospital)}</b><br>${esc(r.city)}<br><span class="small muted">Patient: ${esc(r.patient_name)}</span>${r.notes ? '<br><span class="small muted">' + esc(r.notes) + '</span>' : ''}</td>
+        <td>${esc(r.contact_name)}<br><a href="tel:${esc(r.contact_phone)}">${esc(r.contact_phone)}</a><br><span class="small">${esc(r.contact_email)}</span></td>
+        <td>${sel('status', r.status, ['pending', 'open', 'fulfilled', 'closed', 'rejected'], `data-req="${r.id}"`)}</td>
+        <td>${r.notified_count} alerted<br>${r.responses ? `<button class="linkbtn" data-resp="${r.id}">${r.responses} offered help</button>` : '0 offered'}
+          ${r.status === 'open' ? `<br><button class="linkbtn" data-alert="${r.id}">Alert more donors</button>` : ''}</td>
+      </tr><tr hidden id="resp-${r.id}"><td colspan="6"></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No requests yet.</td></tr>'}
+      </tbody></table></div></div>`;
+    const pendingCount = requests.filter((r) => r.status === 'pending').length;
+    $('#cReq').hidden = !pendingCount; $('#cReq').textContent = pendingCount;
+  },
+
+  async slots() {
+    const { slots } = await api('admin?action=slots');
+    const def = new Date(Date.now() + 86400000 + 5.5 * 3600000).toISOString().slice(0, 10) + 'T10:00';
+    view.innerHTML = `<div class="card"><h2>Add donation slots</h2>
+      <p class="muted small">A slot is a time at a blood bank or camp with a number of seats. Donors book from their account. Times are India time.</p>
+      <form class="form" id="slotForm" novalidate>
+        <label class="field"><span>Place</span><input name="place" required placeholder="AIIMS Blood Bank"></label>
+        <label class="field"><span>Type</span><select name="kind"><option>Blood bank</option><option>Camp</option><option>Hospital</option></select></label>
+        <label class="field"><span>City</span><input name="city" list="cities" required></label>
+        <label class="field"><span>Address</span><input name="address"></label>
+        <label class="field"><span>Starts</span><input name="starts_at" type="datetime-local" value="${def}" required></label>
+        <label class="field"><span>Seats</span><input name="capacity" type="number" min="1" max="500" value="10" required></label>
+        <label class="field"><span>Repeat on following days</span><input name="repeat" type="number" min="1" max="30" value="1"><small>1 = just this day. 7 = the same time for a week.</small></label>
+        <div class="form-actions"><button class="btn btn--red" type="submit">Add slot</button></div>
+      </form></div>
+      <div class="card section-gap"><h2>Slots</h2><p class="muted small">Open a slot to mark who came. "Attended" adds the donation to the donor's history and certificate.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>When</th><th>Place</th><th>Booked</th><th>Open to booking</th><th></th></tr></thead><tbody>
+      ${slots.map((s) => `<tr${new Date(s.starts_at) < new Date() ? ' style="opacity:.7"' : ''}>
+        <td>${esc(fmtWhen(s.starts_at))}</td><td><b>${esc(s.place)}</b><br><span class="small muted">${esc(s.kind)} · ${esc(s.city)}</span></td>
+        <td>${s.booked}/${s.capacity}${s.attended ? `<br><span class="small">${s.attended} attended</span>` : ''}</td>
+        <td><label class="switch"><input type="checkbox" data-slot-toggle="${s.id}" ${s.active ? 'checked' : ''}></label></td>
+        <td><button class="btn btn--sm btn--line" data-bookings="${s.id}">Who's coming</button></td></tr>
+        <tr hidden id="bk-${s.id}"><td colspan="5"></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No slots yet. Add one above.</td></tr>'}
+      </tbody></table></div></div>`;
+    bindForm($('#slotForm'), async (d) => {
+      const r = await api('admin?action=slot_create', { ...d, capacity: +d.capacity, repeat: +d.repeat || 1 });
+      toast(`${r.created} slot${r.created > 1 ? 's' : ''} added.`); TABS.slots();
+    });
+  },
+
+  async donors(search = '') {
+    const { donors } = await api('admin?action=donors&search=' + encodeURIComponent(search));
+    view.innerHTML = `<div class="card"><div class="toolbar"><h2>Donors</h2><input class="input" id="dsearch" placeholder="Search name, email, phone, city, group" value="${esc(search)}"></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Donor</th><th>Group</th><th>Contact</th><th>City</th><th>Donations</th><th>Status</th><th></th></tr></thead><tbody>
+      ${donors.map((d) => `<tr><td><b>${esc(d.name)}</b><br><span class="small muted">joined ${fmtDate(d.created_at)}</span></td>
+        <td><b>${esc(d.blood_group)}</b><br><span class="small muted">${esc(d.sex)}, ${d.weight_kg} kg</span></td>
+        <td><a href="tel:${esc(d.phone)}">${esc(d.phone)}</a><br><span class="small">${esc(d.email)}</span></td>
+        <td>${esc(d.city)}</td><td>${d.donations}${d.last_donation ? '<br><span class="small muted">last ' + fmtDate(d.last_donation) + '</span>' : ''}</td>
+        <td>${d.email_verified ? (d.available ? '<span class="pill pill--ok">active</span>' : '<span class="pill">paused</span>') : '<span class="pill">unverified</span>'}</td>
+        <td><button class="btn btn--sm btn--line" data-add-don="${d.id}" data-name="${esc(d.name)}">Add donation</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No donors found.</td></tr>'}
+      </tbody></table></div></div>
+      <div class="card section-gap" id="addDon" hidden><h2>Add a walk-in donation</h2><p id="addDonWho"></p>
+        <form class="form" id="donForm" novalidate><input type="hidden" name="donor_id">
+          <label class="field"><span>Date</span><input name="donated_on" type="date" required max="${new Date().toISOString().slice(0, 10)}"></label>
+          <label class="field"><span>Units</span><input name="units" type="number" step="0.5" min="0.5" max="3" value="1"></label>
+          <label class="field full"><span>Place</span><input name="place" required></label>
+          <div class="form-actions"><button class="btn btn--red" type="submit">Save donation</button></div></form></div>`;
+    let t; $('#dsearch').oninput = (e) => { clearTimeout(t); t = setTimeout(() => TABS.donors(e.target.value).then(() => { const i = $('#dsearch'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }), 350); };
+    bindForm($('#donForm'), async (d) => { await api('admin?action=donation', { ...d, donor_id: +d.donor_id, units: +d.units }); toast('Donation saved.'); TABS.donors($('#dsearch').value); });
+  },
+
+  async camps() {
+    const { camps } = await api('admin?action=camps');
+    view.innerHTML = `<div class="card"><h2>Camp requests</h2>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Ref</th><th>Organisation</th><th>Contact</th><th>Size and date</th><th>Status</th></tr></thead><tbody>
+      ${camps.map((c) => `<tr><td>CP-${String(c.id).padStart(5, '0')}<br><span class="small muted">${ago(c.created_at)}</span></td>
+        <td><b>${esc(c.org_name)}</b><br>${esc(c.city)}${c.address ? '<br><span class="small muted">' + esc(c.address) + '</span>' : ''}${c.notes ? '<br><span class="small muted">' + esc(c.notes) + '</span>' : ''}</td>
+        <td>${esc(c.contact_name)}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a><br><span class="small">${esc(c.email)}</span></td>
+        <td>~${c.expected_donors} donors<br><span class="small muted">${c.preferred_date ? fmtDate(c.preferred_date) : 'flexible'}</span></td>
+        <td>${sel('status', c.status, ['new', 'contacted', 'scheduled', 'done', 'declined'], `data-camp="${c.id}"`)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No camp requests yet.</td></tr>'}
+      </tbody></table></div></div>`;
+    const newCampCount = camps.filter((c) => c.status === 'new').length;
+    $('#cCamp').hidden = !newCampCount; $('#cCamp').textContent = newCampCount;
+  },
+};
+
+let current = 'overview';
+async function open(tab) {
+  current = tab;
+  $$('#tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
+  view.innerHTML = '<div class="spinner"></div>';
+  try { await TABS[tab](); } catch (e) { if (e.status === 401) return showLogin(); view.innerHTML = `<div class="card"><p>${esc(e.message)}</p></div>`; }
+}
+function showLogin() { $('#loginBox').hidden = false; view.innerHTML = ''; $('#tabs').hidden = true; $('#logout').hidden = true; }
+
+$('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) open(b.dataset.tab); };
+$('#logout').onclick = async () => { await api('admin?action=logout', {}); location.reload(); };
+bindForm($('#loginForm'), async (d) => { await api('admin?action=login', d); location.reload(); });
+
+async function loadSlotBookings(slotId) {
+  const row = $('#bk-' + slotId);
+  if (!row) return;
+  const { bookings } = await api('admin?action=bookings&slot_id=' + slotId);
+  row.firstElementChild.innerHTML = bookings.length ? `<ul class="list">${bookings.map((x) => `<li><span><b>${esc(x.name)}</b> · ${esc(x.blood_group)} · <a href="tel:${esc(x.phone)}">${esc(x.phone)}</a></span>
+    ${sel('status', x.status, ['booked', 'attended', 'no_show', 'cancelled'], `data-bk="${x.id}"`)}</li>`).join('')}</ul>` : '<p class="muted">No bookings yet.</p>';
+}
+
+view.addEventListener('change', async (e) => {
+  const t = e.target;
+  const prevValue = t.dataset.prev;
+  try {
+    if (t.dataset.req) {
+      const r = await api('admin?action=request_status', { id: +t.dataset.req, status: t.value });
+      t.dataset.prev = t.value;
+      if (t.value === 'open') {
+        toast(r.email_failed
+          ? `Request opened. ${r.alerted} donor${r.alerted === 1 ? '' : 's'} emailed (${r.failed} failed).`
+          : `Request opened. ${r.alerted} donor${r.alerted === 1 ? '' : 's'} emailed.`, !!r.email_failed);
+      } else {
+        toast('Status saved.');
+      }
+      open('requests');
+    }
+    if (t.dataset.camp) {
+      const r = await api('admin?action=camp_status', { id: +t.dataset.camp, status: t.value });
+      t.dataset.prev = t.value;
+      if (r.email_failed) toast('Status saved, though the organiser email could not be sent.', true);
+      else if (r.email_sent) toast('Status saved and organiser emailed.');
+      else toast('Status saved.');
+      const newCamps = $$('[data-camp]').filter((el) => el.value === 'new').length;
+      $('#cCamp').hidden = !newCamps; $('#cCamp').textContent = newCamps;
+    }
+    if (t.dataset.slotToggle) { await api('admin?action=slot_toggle', { id: +t.dataset.slotToggle, active: t.checked }); toast(t.checked ? 'Slot open for booking.' : 'Slot hidden from donors.'); }
+    if (t.dataset.bk) {
+      const slotRow = t.closest('tr[id^="bk-"]');
+      const slotId = slotRow ? slotRow.id.replace('bk-', '') : '';
+      await api('admin?action=booking_status', { id: +t.dataset.bk, status: t.value });
+      t.dataset.prev = t.value;
+      toast('Saved.');
+      if (current === 'slots') {
+        await TABS.slots();
+        if (slotId) {
+          const reopened = $('#bk-' + slotId);
+          if (reopened) { reopened.hidden = false; await loadSlotBookings(slotId); }
+        }
+      }
+    }
+  } catch (err) {
+    if (t.tagName === 'SELECT' && prevValue !== undefined) t.value = prevValue;
+    if (t.dataset.slotToggle) t.checked = !t.checked;
+    toast(err.message, true);
+  }
+});
+
+view.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.resp) {
+      const row = $('#resp-' + b.dataset.resp); row.hidden = !row.hidden; if (row.hidden) return;
+      const { responders } = await api('admin?action=responders&id=' + b.dataset.resp);
+      row.firstElementChild.innerHTML = responders.length
+        ? responders.map((d) => `<b>${esc(d.name)}</b> (${esc(d.blood_group)}, ${esc(d.city)}) · <a href="tel:${esc(d.phone)}">${esc(d.phone)}</a> · ${esc(d.email)} · ${ago(d.created_at)}`).join('<br>')
+        : '<p class="muted">No donors have offered help yet.</p>';
+    }
+    if (b.dataset.alert) { b.disabled = true; const r = await api('admin?action=request_alert', { id: +b.dataset.alert }); toast(`${r.alerted} more donor${r.alerted === 1 ? '' : 's'} emailed.${r.email_failed ? ` (${r.failed} failed)` : ''}`, !!r.email_failed); open('requests'); }
+    if (b.dataset.bookings) {
+      const row = $('#bk-' + b.dataset.bookings); row.hidden = !row.hidden; if (row.hidden) return;
+      await loadSlotBookings(b.dataset.bookings);
+    }
+    if (b.dataset.addDon) {
+      const box = $('#addDon'); box.hidden = false; $('#addDonWho').textContent = 'For ' + b.dataset.name;
+      $('#donForm').donor_id.value = b.dataset.addDon; $('#donForm').donated_on.value = new Date().toISOString().slice(0, 10);
+      box.scrollIntoView({ behavior: 'smooth' });
+    }
+  } catch (err) { toast(err.message, true); b.disabled = false; }
+});
+
+const me = await api('admin?action=me').catch(() => ({ admin: false }));
+if (me.admin) { $('#tabs').hidden = false; $('#logout').hidden = false; open('overview'); } else showLogin();
+</script>
+</body>
+</html>

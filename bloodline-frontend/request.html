@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Need blood? · SavePulse</title>
+<meta name="description" content="Post a blood request. We check it and alert matching donors near the hospital.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23B81626'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css?v=2">
+</head>
+<body>
+<main>
+  <section class="phead">
+    <div class="wrap">
+      <p class="label">SOS</p>
+      <h1>Need blood? Tell us once.</h1>
+      <p class="lead">We check the request with the hospital, then email matching donors nearby. Donors who can help call you directly.</p>
+    </div>
+  </section>
+
+  <section class="pbody">
+    <div class="wrap grid grid--2">
+      <div class="card">
+        <div id="formBox">
+          <p class="label">Blood request</p>
+          <h2>About the patient</h2>
+          <p class="banner" style="margin-top:14px">In an emergency, also call the hospital's blood bank now. Do not wait for donors.</p>
+          <form class="form" id="reqForm" novalidate>
+            <label class="field"><span>Patient name</span><input name="patient_name" required maxlength="80"><small>Only our team sees this.</small></label>
+            <label class="field"><span>Units needed</span><input name="units" type="number" min="1" max="20" value="1" required></label>
+            <fieldset class="field full" style="border:0;padding:0;margin:0"><legend style="font-size:14px;font-weight:500;margin-bottom:6px">Patient's blood group</legend><div class="groups" id="groupPick"></div></fieldset>
+            <label class="field full"><span>Hospital</span><input name="hospital" required maxlength="120" placeholder="Name and branch"></label>
+            <label class="field"><span>City</span><input name="city" list="cities" required maxlength="60"></label>
+            <label class="field"><span>How urgent?</span>
+              <select name="urgency" required><option value="critical">Critical, today</option><option value="urgent" selected>Urgent, within 2–3 days</option><option value="planned">Planned surgery</option></select></label>
+            <label class="field"><span>Needed by (optional)</span><input name="needed_by" type="date"></label>
+            <div class="full"><p class="label" style="margin-top:8px">Who donors should call</p></div>
+            <label class="field"><span>Your name</span><input name="contact_name" autocomplete="name" required maxlength="80"></label>
+            <label class="field"><span>Mobile number</span><input name="contact_phone" type="tel" autocomplete="tel-national" required></label>
+            <label class="field full"><span>Email</span><input name="contact_email" type="email" autocomplete="email" required><small>We send updates here.</small></label>
+            <label class="field full"><span>Anything else (optional)</span><textarea name="notes" maxlength="600" placeholder="Ward, bed number, blood bank counter, replacement needed…"></textarea></label>
+            <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+            <div class="form-actions"><button class="btn btn--red" type="submit">Send request</button></div>
+          </form>
+        </div>
+        <div id="doneBox" hidden>
+          <p class="label">Request sent</p>
+          <h2 id="doneTitle">We have it.</h2>
+          <p id="doneCopy">Our team checks it with the hospital, then alerts matching donors nearby. Donors who can help will call you.</p>
+          <p class="small muted">Share this page with friends and family too. More eyes, faster help.</p>
+          <a class="btn btn--line" href="/request.html">Post another request</a>
+        </div>
+      </div>
+
+      <aside class="card card--maroon">
+        <p class="label">Open now</p>
+        <h2>Requests near donors</h2>
+        <p class="muted small">Donor? <a href="/account.html#requests" style="color:var(--rose)">Log in</a> to say you can help. You'll see the family's number.</p>
+        <ul class="list" id="openList"><li><div class="spinner"></div></li></ul>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { $, api, bindForm, chrome, cityList, BLOOD_GROUPS, esc, fmtDate, ago } from '/js/app.js';
+chrome(); cityList();
+$('#groupPick').innerHTML = BLOOD_GROUPS.map((g) => `<label><input type="radio" name="blood_group" value="${g}"><span>${g}</span></label>`).join('');
+$('[name=needed_by]').min = new Date().toISOString().slice(0, 10);
+
+async function loadOpen() {
+  try {
+    const { requests } = await api('public?action=requests');
+    $('#openList').innerHTML = requests.length ? requests.map((r) => `
+      <li style="border-color:rgba(255,255,255,.14)"><div class="row"><span class="gtag">${esc(r.blood_group)}</span><div>
+        <h3>${esc(r.hospital)}</h3><p class="meta" style="color:var(--wh-60)">${esc(r.city)} · ${r.units} unit${r.units > 1 ? 's' : ''} · ${r.needed_by ? 'by ' + fmtDate(r.needed_by) : ago(r.created_at)}</p></div></div>
+        <span class="pill pill--${r.urgency}">${esc(r.urgency)}</span></li>`).join('')
+      : '<li><p class="empty" style="width:100%">No open requests right now.</p></li>';
+  } catch (e) { $('#openList').innerHTML = `<li><p class="empty">${esc(e.message)}</p></li>`; }
+}
+loadOpen();
+
+bindForm($('#reqForm'), async (data) => {
+  if (!data.blood_group) throw Object.assign(new Error("Pick the patient's blood group."), { data: {} });
+  data.units = Number(data.units);
+  const r = await api('public?action=request', data);
+  $('#doneTitle').textContent = `We have it. Reference ${r.ref}.`;
+  $('#doneCopy').textContent = r.email_sent
+    ? 'Our team checks it with the hospital, then alerts matching donors nearby. We emailed you a copy. Donors who can help will call you.'
+    : 'Our team checks it with the hospital, then alerts matching donors nearby. Your request is saved, though we could not send an email copy right now—please keep your reference number. Donors who can help will call you.';
+  $('#formBox').hidden = true; $('#doneBox').hidden = false; scrollTo({ top: 0, behavior: 'smooth' });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My account · SavePulse</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23B81626'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css?v=2">
+</head>
+<body>
+<main>
+  <section class="phead">
+    <div class="wrap ahead">
+      <div>
+        <p class="label">My account</p>
+        <h1 id="hello">Hello.</h1>
+        <p class="lead" id="helloSub"></p>
+      </div>
+      <div class="dcard" id="dcard" aria-label="Donor card" hidden>
+        <div class="dcard__top"><span>SavePulse</span><span class="label" id="dcCode"></span></div>
+        <div class="dcard__group" id="dcGroup"></div>
+        <div class="dcard__bottom"><div><p class="label">Donor</p><p class="dcard__name" id="dcName"></p></div><div style="text-align:right"><p class="label">Member since</p><p id="dcSince"></p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pbody">
+    <div class="wrap" id="app"><div class="spinner"></div></div>
+  </section>
+</main>
+
+<template id="tpl">
+  <div id="dashView">
+    <div class="grid grid--2">
+      <div class="card">
+        <p class="label">Next donation</p>
+        <div class="elig section-gap"><div class="elig__ring" id="ring"></div><div><h2 id="eligTitle"></h2><p class="muted" id="eligSub"></p></div></div>
+        <div class="stats section-gap">
+          <div class="stat"><b id="sDon">0</b><span>donations</span></div>
+          <div class="stat"><b id="sUnits">0</b><span>units given</span></div>
+          <div class="stat"><b id="sLives">0</b><span>lives helped, up to</span></div>
+        </div>
+      </div>
+      <div class="card">
+        <p class="label">Your booking</p>
+        <div id="bookings"></div>
+      </div>
+    </div>
+
+    <div class="card section-gap" id="requests">
+      <p class="label">Requests you can help</p>
+      <h2>People who can take your blood</h2>
+      <p class="muted small" id="reqNote"></p>
+      <ul class="list" id="reqList"></ul>
+    </div>
+
+    <div class="card section-gap" id="slots">
+      <p class="label">Book a slot</p>
+      <h2>Give at a blood bank or camp</h2>
+      <p class="muted small">Your city comes first. One upcoming booking at a time.</p>
+      <ul class="list" id="slotList"></ul>
+    </div>
+
+    <div class="card section-gap">
+      <p class="label">History</p>
+      <h2>Every donation, one place</h2>
+      <ul class="list" id="history"></ul>
+    </div>
+  </div>
+
+  <div id="profileView" hidden>
+    <div class="card" id="settings" style="max-width:760px;margin:0 auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <p class="label">Profile</p>
+        <button class="btn btn--sm btn--line" type="button" id="backDash">← Back to dashboard</button>
+      </div>
+      <h2>Your details</h2>
+      <label class="switch"><input type="checkbox" id="available"> <span>Available for alerts. Turn off while you're travelling or unwell.</span></label>
+      <form class="form" id="profileForm" novalidate>
+        <label class="field full"><span>Name</span><input name="name" maxlength="80"></label>
+        <label class="field"><span>Mobile</span><input name="phone" type="tel"></label>
+        <label class="field"><span>City</span><input name="city" list="cities" maxlength="60"></label>
+        <label class="field"><span>Weight (kg)</span><input name="weight_kg" type="number" min="20" max="250"></label>
+        <label class="field"><span>Email</span><input name="email_ro" disabled></label>
+        <div class="form-actions"><button class="btn btn--ink" type="submit">Save changes</button><button class="btn btn--line" type="button" id="logout">Log out</button></div>
+      </form>
+      <details style="margin-top:26px">
+        <summary class="small" style="cursor:pointer;color:var(--red)">Delete my account</summary>
+        <form class="form" id="deleteForm" novalidate>
+          <p class="full small muted">This removes your details, bookings and donation history from SavePulse for good. Type DELETE to confirm.</p>
+          <label class="field"><span>Type DELETE</span><input name="confirm" autocomplete="off"></label>
+          <div class="form-actions"><button class="btn btn--danger" type="submit">Delete forever</button></div>
+        </form>
+      </details>
+    </div>
+  </div>
+</template>
+
+<script type="module">
+import { $, $$, API_BASE, api, bindForm, chrome, cityList, esc, fmtDate, fmtWhen, daysUntil, ago, toast } from '/js/app.js';
+
+const me = await chrome();
+if (!me) location.replace('/join.html#login');
+cityList();
+
+let D;
+let showProfile = location.hash === '#settings' || location.hash === '#profile';
+function setProfileOpen(open, scrollTop = false) {
+  showProfile = !!open;
+  const dashView = $('#dashView'), profileView = $('#profileView'), navCta = $('#navCta');
+  if (dashView) dashView.hidden = showProfile;
+  if (profileView) profileView.hidden = !showProfile;
+  if (navCta) navCta.setAttribute('aria-expanded', String(showProfile));
+  if (scrollTop) scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function load() {
+  D = await api('donor?action=dashboard');
+  render();
+}
+
+function render() {
+  const d = D.donor, e = D.eligibility;
+  if (!$('#eligTitle')) $('#app').replaceChildren($('#tpl').content.cloneNode(true));
+  $('#hello').textContent = 'Hello, ' + d.name.split(' ')[0] + '.';
+  $('#helloSub').textContent = `${d.blood_group} donor in ${d.city}. Your blood can go to ${D.can_give_to.join(', ')} patients.`;
+  $('#dcard').hidden = false; $('#dcCode').textContent = d.code; $('#dcGroup').textContent = d.blood_group;
+  $('#dcName').textContent = d.name; $('#dcSince').textContent = new Date(d.member_since).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+
+  // eligibility
+  let eligHint = 'You are not eligible to donate right now.';
+  if (e.can_give) {
+    $('#ring').style.setProperty('--p', 100); $('#ring').textContent = 'Ready';
+    $('#eligTitle').textContent = 'You can give now';
+    $('#eligSub').textContent = e.last_donation ? `Your last donation was on ${fmtDate(e.last_donation)}.` : 'Book a slot below for your first donation.';
+  } else if (e.age_eligible === false) {
+    eligHint = 'Donors must be 18 to 65 years old under national guidelines.';
+    $('#ring').style.setProperty('--p', 0); $('#ring').textContent = 'Hold';
+    $('#eligTitle').textContent = 'Age outside 18–65';
+    $('#eligSub').textContent = eligHint;
+  } else if (e.weight_eligible === false) {
+    eligHint = 'Donors must weigh at least 45 kg. Update your weight in Profile if this has changed.';
+    $('#ring').style.setProperty('--p', 0); $('#ring').textContent = 'Hold';
+    $('#eligTitle').textContent = 'Minimum weight 45 kg';
+    $('#eligSub').textContent = eligHint;
+  } else if (e.next_date) {
+    const left = Math.max(0, daysUntil(e.next_date) ?? 0);
+    const gap = Math.max(1, e.gap_days || 90);
+    eligHint = `You can give again from ${fmtDate(e.next_date)}.`;
+    $('#ring').style.setProperty('--p', Math.max(0, Math.min(100, Math.round(100 * (1 - left / gap)))));
+    $('#ring').textContent = left + 'd';
+    $('#eligTitle').textContent = `Back in ${left} day${left === 1 ? '' : 's'}`;
+    $('#eligSub').textContent = `You can give again from ${fmtDate(e.next_date)}. Your body is rebuilding what you gave.`;
+  } else {
+    $('#ring').style.setProperty('--p', 0); $('#ring').textContent = 'Wait';
+    $('#eligTitle').textContent = 'Not eligible right now';
+    $('#eligSub').textContent = eligHint;
+  }
+  $('#sDon').textContent = D.totals.donations; $('#sUnits').textContent = D.totals.units; $('#sLives').textContent = D.totals.lives;
+
+  // bookings
+  $('#bookings').innerHTML = D.bookings.length ? `<ul class="list">${D.bookings.map((b) => `
+    <li><div><h3>${esc(b.place)}</h3><p class="meta">${esc(fmtWhen(b.starts_at))} · ${esc(b.address || b.city)}</p></div>
+    <button class="btn btn--sm btn--danger" data-cancel="${b.id}">Cancel</button></li>`).join('')}</ul>
+    <p class="small muted">Eat a proper meal, drink water and bring a photo ID.</p>`
+    : `<h2>No slot booked</h2><p class="muted">${e.can_give ? 'Pick a time below. It takes about ten minutes.' : (e.age_eligible === false || e.weight_eligible === false) ? 'Booking opens once age (18–65) and weight (at least 45 kg) criteria are met.' : e.next_date ? 'You can book a slot from ' + fmtDate(e.next_date) + '.' : 'You cannot book a slot right now.'}</p>
+       ${e.can_give ? '<a class="btn btn--red" href="#slots">See open slots</a>' : ''}`;
+
+  // requests
+  $('#reqNote').textContent = `Open requests for groups that can take ${d.blood_group} blood. Tap only if you can reach the hospital; the family sees your name and number.`;
+  $('#reqList').innerHTML = D.requests.length ? D.requests.map((r) => `
+    <li><div class="row"><span class="gtag">${esc(r.blood_group)}</span><div>
+      <h3>${esc(r.hospital)}, ${esc(r.city)}</h3>
+      <p class="meta"><span class="pill pill--${r.urgency}">${esc(r.urgency)}</span> ${r.units} unit${r.units > 1 ? 's' : ''} · ${r.needed_by ? 'by ' + fmtDate(r.needed_by) : 'as soon as possible'} · posted ${ago(r.created_at)}</p></div></div>
+      ${r.responded ? `<p class="reveal-box">You offered to help. Call ${esc(r.contact_name)} on <a href="tel:${esc(r.contact_phone)}"><b>${esc(r.contact_phone)}</b></a>.</p>`
+        : `<button class="btn btn--sm btn--red" data-help="${r.id}" ${e.can_give ? '' : 'disabled title="' + esc(eligHint) + '"'}>I can help</button>`}
+    </li>`).join('') : '<li><p class="empty" style="width:100%">No open requests for your group right now. We will email you when one comes in.</p></li>';
+
+  // slots
+  const bookDisabledTitle = D.bookings.length ? 'Cancel your booking first' : (!e.can_give ? eligHint : '');
+  $('#slotList').innerHTML = D.slots.length ? D.slots.map((s) => `
+    <li><div><h3>${esc(s.place)} <span class="pill">${esc(s.kind)}</span></h3><p class="meta">${esc(fmtWhen(s.starts_at))} · ${esc(s.address ? s.address + ', ' : '')}${esc(s.city)} · ${s.spots_left} spot${s.spots_left == 1 ? '' : 's'} left</p></div>
+    <button class="btn btn--sm btn--ink" data-book="${s.id}" ${D.bookings.length || !e.can_give ? `disabled title="${esc(bookDisabledTitle)}"` : ''}>Book</button></li>`).join('')
+    : '<li><p class="empty" style="width:100%">No open slots yet. New dates are added every week.</p></li>';
+
+  // history
+  $('#history').innerHTML = D.donations.length ? D.donations.map((x) => `
+    <li><div><h3>${esc(fmtDate(x.donated_on))}</h3><p class="meta">${esc(x.place)} · ${x.units} unit${x.units == 1 ? '' : 's'}</p></div>
+    <a class="btn btn--sm btn--line" href="${API_BASE}/api/certificate?id=${x.id}" target="_blank">Certificate</a></li>`).join('')
+    : '<li><p class="empty" style="width:100%">Your donations show up here after the blood bank marks you as donated.</p></li>';
+
+  // profile
+  const f = $('#profileForm');
+  f.name.value = d.name; f.phone.value = d.phone.replace('+91', ''); f.city.value = d.city; f.weight_kg.value = d.weight_kg; f.email_ro.value = d.email;
+  $('#available').checked = d.available;
+  setProfileOpen(showProfile);
+}
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-book],[data-cancel],[data-help]');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    if (b.dataset.book) { const r = await api('donor?action=book', { slot_id: +b.dataset.book }); toast(r.email_sent ? 'Booked. Confirmation sent to your email.' : 'Slot booked. Confirmation email could not be sent right now.'); }
+    if (b.dataset.cancel) { if (!confirm('Cancel this booking?')) { b.disabled = false; return; } await api('donor?action=cancel', { booking_id: +b.dataset.cancel }); toast('Booking cancelled.'); }
+    if (b.dataset.help) { const r = await api('donor?action=respond', { request_id: +b.dataset.help }); toast(`Thank you. Call ${r.contact_name} on ${r.contact_phone}.`); }
+    await load();
+  } catch (e) { toast(e.message, true); b.disabled = false; }
+});
+
+await load().catch((e) => { $('#app').innerHTML = `<div class="card"><p>${esc(e.message)}</p></div>`; });
+if (location.hash && !showProfile) document.querySelector(location.hash)?.scrollIntoView();
+
+$('#navCta')?.addEventListener('click', (ev) => {
+  if (!$('#profileView')) return;
+  ev.preventDefault();
+  setProfileOpen(true, true);
+});
+$('#backDash')?.addEventListener('click', () => {
+  setProfileOpen(false, true);
+  if (location.hash === '#settings' || location.hash === '#profile') history.replaceState(null, '', location.pathname);
+});
+
+$('#available')?.addEventListener('change', async (ev) => {
+  try { await api('donor?action=update', { available: ev.target.checked }); toast(ev.target.checked ? 'Alerts on.' : 'Alerts paused.'); }
+  catch (e) { toast(e.message, true); ev.target.checked = !ev.target.checked; }
+});
+bindForm($('#profileForm'), async (data) => {
+  await api('donor?action=update', { name: data.name, phone: data.phone, city: data.city, weight_kg: Number(data.weight_kg) });
+  toast('Saved.'); await load();
+});
+$('#logout').onclick = async () => { await api('auth?action=logout', {}); location.href = '/'; };
+bindForm($('#deleteForm'), async (data) => {
+  await api('donor?action=delete', { confirm: data.confirm.trim() });
+  alert('Your account has been deleted.'); location.href = '/';
+});
+</script>
+</body>
+</html>

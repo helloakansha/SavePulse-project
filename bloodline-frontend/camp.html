@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Host a camp · SavePulse</title>
+<meta name="description" content="Host a blood donation drive at your office, college or society. We bring the blood bank team.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%233A0711'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%23FFFFFF' stroke-width='4' transform='rotate(-24 32 32)'/%3E%3Cpath d='M32 16C32 16 21 29 21 36a11 11 0 0 0 22 0C43 29 32 16 32 16Z' fill='%23B81626'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css?v=2">
+</head>
+<body>
+<main>
+  <section class="phead phead--maroon">
+    <div class="wrap">
+      <p class="label">Camps</p>
+      <h1>Host a drive. We bring the team.</h1>
+      <p class="lead">Offices, colleges, housing societies and temples. You give us a room and a date, and we handle the licensed blood bank, the staff and the paperwork.</p>
+    </div>
+  </section>
+
+  <section class="pbody">
+    <div class="wrap grid grid--2">
+      <div class="card">
+        <div id="formBox">
+          <p class="label">Camp request</p>
+          <h2>Tell us about the place</h2>
+          <form class="form" id="campForm" novalidate>
+            <label class="field full"><span>Organisation</span><input name="org_name" required maxlength="120" placeholder="Company, college or society"></label>
+            <label class="field"><span>Your name</span><input name="contact_name" autocomplete="name" required maxlength="80"></label>
+            <label class="field"><span>Mobile number</span><input name="phone" type="tel" autocomplete="tel-national" required></label>
+            <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required></label>
+            <label class="field"><span>City</span><input name="city" list="cities" required maxlength="60"></label>
+            <label class="field full"><span>Address (optional)</span><input name="address" maxlength="200"></label>
+            <label class="field"><span>Expected donors</span><input name="expected_donors" type="number" min="10" max="5000" value="50" required><small>Camps work best with 30 or more.</small></label>
+            <label class="field"><span>Preferred date (optional)</span><input name="preferred_date" type="date"></label>
+            <label class="field full"><span>Anything else (optional)</span><textarea name="notes" maxlength="800" placeholder="Room size, timings, parking…"></textarea></label>
+            <label class="hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+            <div class="form-actions"><button class="btn btn--red" type="submit">Send camp request</button></div>
+          </form>
+        </div>
+        <div id="doneBox" hidden>
+          <p class="label">Thank you</p>
+          <h2 id="doneTitle">Request received.</h2>
+          <p id="doneCopy">We will call you within two working days to plan the date, the room and the blood bank team.</p>
+          <a class="btn btn--line" href="/">Back to home</a>
+        </div>
+      </div>
+      <aside class="card">
+        <p class="label">What we handle</p>
+        <h2>You host. We do the rest.</h2>
+        <ul class="ticks">
+          <li>A licensed blood bank team with doctors, nurses, beds and sealed kits.</li>
+          <li>Posters and a sign-up link for your people, with slots so nobody queues.</li>
+          <li>Snacks and aftercare for every donor.</li>
+          <li>A certificate for every donor and a thank-you note for your organisation.</li>
+        </ul>
+        <p class="muted small">There is no cost to you. You give us a room with power and water, plus about four hours.</p>
+      </aside>
+    </div>
+  </section>
+</main>
+<script type="module">
+import { $, api, bindForm, chrome, cityList } from '/js/app.js';
+chrome(); cityList();
+$('[name=preferred_date]').min = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+bindForm($('#campForm'), async (data) => {
+  data.expected_donors = Number(data.expected_donors);
+  const r = await api('public?action=camp', data);
+  $('#doneTitle').textContent = `Request received. Reference ${r.ref}.`;
+  $('#doneCopy').textContent = r.email_sent
+    ? 'We will call you within two working days to plan the date, the room and the blood bank team. A copy is in your email.'
+    : 'We will call you within two working days to plan the date, the room and the blood bank team. Your request is saved, though we could not send an email copy right now—please keep your reference number.';
+  $('#formBox').hidden = true; $('#doneBox').hidden = false; scrollTo({ top: 0, behavior: 'smooth' });
+});
+</script>
+</body>
+</html>
